@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>AutoFlow — مركز إدارة المحادثات الذكية</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap');
+        body {
+            font-family: 'Cairo', sans-serif;
+            -webkit-tap-highlight-color: transparent;
+        }
+        /* إخفاء شريط التمرير مع إبقاء التمرير سلس */
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    </style>
+</head>
+<body class="bg-slate-100 text-slate-800 h-screen flex flex-col overflow-hidden select-none">
+
+    <!-- ================== 1. الشاشة الرئيسية: قائمة المحادثات ================== -->
+    <div id="inboxScreen" class="flex-1 flex flex-col h-full max-w-2xl w-full mx-auto bg-white shadow-sm">
+        
+        <!-- الهيدر العلوي -->
+        <header class="bg-slate-900 text-white px-4 pt-4 pb-5 rounded-b-3xl shadow-md">
+            <div class="flex items-center justify-between mb-4">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-10 h-10 rounded-2xl bg-gradient-to-tr from-blue-500 to-cyan-400 flex items-center justify-center font-extrabold text-white text-lg shadow">
+                        A
+                    </div>
+                    <div>
+                        <h1 class="font-extrabold text-lg leading-none">AutoFlow</h1>
+                        <span class="text-[11px] text-slate-300">مساعد العملاء الذكي</span>
+                    </div>
+                </div>
+
+                <!-- اختيار الحساب / المتجر -->
+                <select id="workspaceSelect" class="bg-slate-800 text-white text-xs font-semibold px-3 py-2 rounded-xl border border-slate-700 focus:outline-none">
+                    <option value="novarys">متجر NOVARYS</option>
+                    <option value="main">الحساب الرئيسي</option>
+                </select>
+            </div>
+
+            <!-- بطاقات الإحصائيات السريعة -->
+            <div class="grid grid-cols-3 gap-2 text-center">
+                <div class="bg-slate-800/80 border border-slate-700/70 rounded-2xl p-2.5">
+                    <span class="block text-lg font-extrabold text-white">3</span>
+                    <span class="text-[10px] text-slate-400">محادثات نشطة</span>
+                </div>
+                <div class="bg-slate-800/80 border border-slate-700/70 rounded-2xl p-2.5">
+                    <span class="block text-lg font-extrabold text-emerald-400">2</span>
+                    <span class="text-[10px] text-slate-400">رد آلي (AI)</span>
+                </div>
+                <div class="bg-slate-800/80 border border-slate-700/70 rounded-2xl p-2.5">
+                    <span class="block text-lg font-extrabold text-amber-400">1</span>
+                    <span class="text-[10px] text-slate-400">تدخل يدوي</span>
+                </div>
+            </div>
+        </header>
+
+        <!-- شريط البحث والفلترة -->
+        <div class="px-4 pt-3 pb-2 bg-white">
+            <div class="relative">
+                <input
+                    type="text"
+                    id="searchInput"
+                    onkeyup="filterChats()"
+                    placeholder="ابحث عن عميل بالاسم..."
+                    class="w-full bg-slate-100 text-slate-800 placeholder-slate-400 text-xs font-semibold rounded-2xl px-4 py-3 focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:bg-white border border-transparent focus:border-blue-500 transition"
+                >
+            </div>
+
+            <!-- أزرار الفلترة -->
+            <div class="flex items-center gap-2 mt-3 overflow-x-auto no-scrollbar pb-1">
+                <button onclick="setFilter('all', this)" class="filter-btn active-filter px-3.5 py-1.5 rounded-full text-xs font-bold bg-slate-900 text-white transition">
+                    الكل (3)
+                </button>
+                <button onclick="setFilter('ai', this)" class="filter-btn px-3.5 py-1.5 rounded-full text-xs font-bold bg-slate-100 text-slate-600 hover:bg-slate-200 transition">
+                    البوت نشط
+                </button>
+                <button onclick="setFilter('manual', this)" class="filter-btn px-3.5 py-1.5 rounded-full text-xs font-bold bg-slate-100 text-slate-600 hover:bg-slate-200 transition">
+                    تدخل يدوي
+                </button>
+            </div>
+        </div>
+
+        <!-- قائمة المحادثات -->
+        <div id="chatListContainer" class="flex-1 overflow-y-auto px-3 py-2 space-y-2 pb-20">
+            <!-- يتم تعبئتها ديناميكياً عبر JS -->
+        </div>
+
+        <!-- شريط التنقل السفلي -->
+        <nav class="bg-white border-t border-slate-200 px-6 py-2.5 flex items-center justify-around">
+            <button class="flex flex-col items-center text-blue-600 font-bold text-xs gap-0.5">
+                <span class="text-base">💬</span>
+                <span>المحادثات</span>
+            </button>
+            <button onclick="alert('هنا سنربط رابط Webhook الخاص بـ n8n في المرحلة القادمة')" class="flex flex-col items-center text-slate-400 hover:text-slate-700 font-semibold text-xs gap-0.5">
+                <span class="text-base">⚡</span>
+                <span>الربط الآلي</span>
+            </button>
+            <button onclick="alert('إعدادات الرد التلقائي وشخصية البوت')" class="flex flex-col items-center text-slate-400 hover:text-slate-700 font-semibold text-xs gap-0.5">
+                <span class="text-base">⚙️</span>
+                <span>الإعدادات</span>
+            </button>
+        </nav>
+    </div>
+
+    <!-- ================== 2. شاشة الدردشة المفتوحة ================== -->
+    <div id="chatRoomScreen" class="hidden flex-1 flex flex-col h-full max-w-2xl w-full mx-auto bg-slate-50 shadow-sm">
+        
+        <!-- رأس شاشة المحادثة -->
+        <header class="bg-white border-b border-slate-200 px-3 py-3 flex items-center justify-between gap-2 shadow-sm z-10">
+            <div class="flex items-center gap-2.5 min-w-0">
+                <button
+                    onclick="closeChatRoom()"
+                    class="w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-700 font-bold text-base shrink-0"
+                    title="رجوع"
+                >
+                    →
+                </button>
+                <div id="roomAvatar" class="w-10 h-10 rounded-full bg-blue-100 text-blue-700 font-extrabold flex items-center justify-center text-sm shrink-0">
+                    م
+                </div>
+                <div class="min-w-0">
+                    <h2 id="roomName" class="font-bold text-sm text-slate-900 truncate">محمد أحمد</h2>
+                    <span id="roomMeta" class="text-[11px] text-slate-400 block truncate">عميل #9482</span>
+                </div>
+            </div>
+
+            <!-- زر التبديل السريع بين البوت واليدوي -->
+            <button
+                id="modeToggleBtn"
+                onclick="toggleCurrentChatMode()"
+                class="px-3 py-2 rounded-xl text-xs font-extrabold transition shrink-0 flex items-center gap-1.5 shadow-sm"
+            >
+                <!-- يتحدث تلقائياً -->
+            </button>
+        </header>
+
+        <!-- شريط تنبيه الحالة -->
+        <div id="statusBanner" class="px-4 py-1.5 text-[11px] font-bold text-center transition">
+            <!-- يتحدث تلقائياً -->
+        </div>
+
+        <!-- منطقة الرسائل -->
+        <div id="roomMessages" class="flex-1 overflow-y-auto p-4 space-y-3 select-text">
+            <!-- الرسائل -->
+        </div>
+
+        <!-- حقل كتابة الرسالة -->
+        <form onsubmit="sendNewMessage(event)" class="bg-white border-t border-slate-200 p-2.5 flex items-center gap-2">
+            <input
+                type="text"
+                id="msgInput"
+                placeholder="اكتب ردك للعميل..."
+                class="flex-1 bg-slate-100 text-slate-900 placeholder-slate-400 text-xs sm:text-sm font-semibold rounded-2xl px-4 py-3 focus:outline-none focus:bg-white focus:ring-2 focus:ring-blue-500/30 border border-transparent focus:border-blue-500 transition"
+            >
+            <button
+                type="submit"
+                class="bg-blue-600 hover:bg-blue-700 active:scale-95 text-white font-bold text-xs sm:text-sm px-5 py-3 rounded-2xl shadow transition shrink-0"
+            >
+                إرسال
+            </button>
+        </form>
+    </div>
+
+    <script>
+        // بيانات المحادثات التجريبية
+        const chatsData = [
+            {
+                id: 1,
+                name: "محمد أحمد",
+                code: "#9482",
+                time: "الآن",
+                mode: "ai", // ai أو manual
+                avatarBg: "bg-blue-100 text-blue-700",
+                messages: [
+                    { sender: "client", text: "السلام عليكم، هل الخدمة متوفرة حالياً؟", time: "01:53 م" },
+                    { sender: "bot", text: "وعليكم السلام يا أستاذ محمد! نعم متوفرة وجاهزة للتنفيذ فوراً.", time: "01:53 م" }
+                ]
+            },
+            {
+                id: 2,
+                name: "سارة حسن",
+                code: "#9485",
+                time: "منذ 10 د",
+                mode: "manual",
+                avatarBg: "bg-amber-100 text-amber-700",
+                messages: [
+                    { sender: "client", text: "محتاجة تعديل خاص في الطلب بتاعي، ممكن أتكلم مع موظف؟", time: "01:40 م" },
+                    { sender: "agent", text: "أهلاً بيك يا أستاذة سارة، معاك فريق الدعم مباشرة. اتفضلي بالتفاصيل.", time: "01:42 م" }
+                ]
+            },
+            {
+                id: 3,
+                name: "طارق عثمان",
+                code: "#9490",
+                time: "منذ 35 د",
+                mode: "ai",
+                avatarBg: "bg-emerald-100 text-emerald-700",
+                messages: [
+                    { sender: "client", text: "بكم الأسعار وطريقة الدفع؟", time: "01:15 م" },
+                    { sender: "bot", text: "أهلاً يا طارق! الأسعار بتبدأ من 15$ والدفع متاح عبر التحويل المباشر.", time: "01:15 م" }
+                ]
+            }
+        ];
+
+        let currentFilter = 'all';
+        let activeChatId = null;
+
+        function renderChatList() {
+            const container = document.getElementById('chatListContainer');
+            const query = document.getElementById('searchInput').value.trim().toLowerCase();
+            container.innerHTML = '';
+
+            const filtered = chatsData.filter(chat => {
+                const matchesSearch = chat.name.toLowerCase().includes(query) || chat.code.includes(query);
+                const matchesFilter = currentFilter === 'all' || chat.mode === currentFilter;
+                return matchesSearch && matchesFilter;
+            });
+
+            if (filtered.length === 0) {
+                container.innerHTML = `<div class="text-center text-slate-400 text-xs py-10">لا توجد محادثات مطابقة</div>`;
+                return;
+            }
+
+            filtered.forEach(chat => {
+                const lastMsg = chat.messages[chat.messages.length - 1];
+                const isAI = chat.mode === 'ai';
+                const badgeHTML = isAI
+                    ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">🤖 بوت نشط</span>`
+                    : `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200">👤 تدخل يدوي</span>`;
+
+                const card = document.createElement('div');
+                card.onclick = () => openChatRoom(chat.id);
+                card.className = "p-3.5 rounded-2xl bg-white border border-slate-200/80 hover:border-blue-400 active:scale-[0.99] transition cursor-pointer flex items-center gap-3 shadow-xs";
+                card.innerHTML = `
+                    <div class="w-12 h-12 rounded-2xl ${chat.avatarBg} font-extrabold text-base flex items-center justify-center shrink-0">
+                        ${chat.name.charAt(0)}
+                    </div>
+                    <div class="flex-1 min-w-0">
+                        <div class="flex items-center justify-between gap-2 mb-1">
+                            <h3 class="font-bold text-sm text-slate-900 truncate">${chat.name}</h3>
+                            <span class="text-[10px] text-slate-400 shrink-0">${chat.time}</span>
+                        </div>
+                        <p class="text-xs text-slate-500 truncate mb-1.5">${lastMsg ? lastMsg.text : ''}</p>
+                        <div class="flex items-center justify-between">
+                            ${badgeHTML}
+                            <span class="text-[10px] text-slate-400">${chat.code}</span>
+                        </div>
+                    </div>
+                `;
+                container.appendChild(card);
+            });
+        }
+
+        function setFilter(filter, btnElement) {
+            currentFilter = filter;
+            document.querySelectorAll('.filter-btn').forEach(btn => {
+                btn.className = "filter-btn px-3.5 py-1.5 rounded-full text-xs font-bold bg-slate-100 text-slate-600 hover:bg-slate-200 transition";
+            });
+            btnElement.className = "filter-btn active-filter px-3.5 py-1.5 rounded-full text-xs font-bold bg-slate-900 text-white transition";
+            renderChatList();
+        }
+
+        function filterChats() {
+            renderChatList();
+        }
+
+        function openChatRoom(chatId) {
+            activeChatId = chatId;
+            const chat = chatsData.find(c => c.id === chatId);
+            if (!chat) return;
+
+            document.getElementById('inboxScreen').classList.add('hidden');
+            document.getElementById('chatRoomScreen').classList.remove('hidden');
+
+            document.getElementById('roomName').textContent = chat.name;
+            document.getElementById('roomMeta').textContent = `رقم العميل: ${chat.code}`;
+            const avatar = document.getElementById('roomAvatar');
+            avatar.textContent = chat.name.charAt(0);
+            avatar.className = `w-10 h-10 rounded-full ${chat.avatarBg} font-extrabold flex items-center justify-center text-sm shrink-0`;
+
+            updateRoomModeUI(chat);
+            renderRoomMessages(chat);
+        }
+
+        function closeChatRoom() {
+            activeChatId = null;
+            document.getElementById('chatRoomScreen').classList.add('hidden');
+            document.getElementById('inboxScreen').classList.remove('hidden');
+            renderChatList();
+        }
+
+        function updateRoomModeUI(chat) {
+            const btn = document.getElementById('modeToggleBtn');
+            const banner = document.getElementById('statusBanner');
+
+            if (chat.mode === 'ai') {
+                btn.className = "px-3 py-2 rounded-xl text-xs font-extrabold transition shrink-0 flex items-center gap-1.5 shadow-sm bg-slate-900 text-white hover:bg-slate-800";
+                btn.innerHTML = `<span>✋ تدخل يدوي</span>`;
+                banner.className = "px-4 py-1.5 text-[11px] font-bold text-center bg-emerald-50 text-emerald-700 border-b border-emerald-100";
+                banner.textContent = "🤖 الذكاء الاصطناعي يرد تلقائياً على هذه المحادثة";
+            } else {
+                btn.className = "px-3 py-2 rounded-xl text-xs font-extrabold transition shrink-0 flex items-center gap-1.5 shadow-sm bg-emerald-600 text-white hover:bg-emerald-700";
+                btn.innerHTML = `<span>🤖 تشغيل البوت</span>`;
+                banner.className = "px-4 py-1.5 text-[11px] font-bold text-center bg-amber-50 text-amber-800 border-b border-amber-100";
+                banner.textContent = "👤 البوت متوقف — أنت تتحكم بالمحادثة يدوياً الآن";
+            }
+        }
+
+        function toggleCurrentChatMode() {
+            const chat = chatsData.find(c => c.id === activeChatId);
+            if (!chat) return;
+            chat.mode = chat.mode === 'ai' ? 'manual' : 'ai';
+            updateRoomModeUI(chat);
+        }
+
+        function renderRoomMessages(chat) {
+            const box = document.getElementById('roomMessages');
+            box.innerHTML = '';
+
+            chat.messages.forEach(msg => {
+                const isClient = msg.sender === 'client';
+                const row = document.createElement('div');
+                row.className = isClient ? "flex flex-col items-start" : "flex flex-col items-end";
+
+                const bubbleClass = isClient
+                    ? "bg-white border border-slate-200 text-slate-800 rounded-2xl rounded-tr-sm"
+                    : "bg-blue-600 text-white rounded-2xl rounded-tl-sm";
+
+                const label = isClient
+                    ? `${msg.time} • العميل`
+                    : (msg.sender === 'bot' ? `${msg.time} • رد آلي 🤖` : `${msg.time} • ردك اليدوي 👤`);
+
+                row.innerHTML = `
+                    <div class="max-w-[85%] px-4 py-2.5 shadow-xs ${bubbleClass}">
+                        <p class="text-xs sm:text-sm leading-relaxed"></p>
+                    </div>
+                    <span class="text-[10px] text-slate-400 mt-1 px-1">${label}</span>
+                `;
+                row.querySelector('p').textContent = msg.text;
+                box.appendChild(row);
+            });
+
+            box.scrollTop = box.scrollHeight;
+        }
+
+        function sendNewMessage(e) {
+            e.preventDefault();
+            const input = document.getElementById('msgInput');
+            const text = input.value.trim();
+            if (!text || !activeChatId) return;
+
+            const chat = chatsData.find(c => c.id === activeChatId);
+            if (!chat) return;
+
+            chat.messages.push({
+                sender: chat.mode === 'ai' ? 'bot' : 'agent',
+                text: text,
+                time: "الآن"
+            });
+            chat.time = "الآن";
+
+            input.value = '';
+            renderRoomMessages(chat);
+        }
+
+        // تشغيل أولي
+        renderChatList();
+    </script>
+</body>
+</html>
